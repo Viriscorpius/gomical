@@ -1,0 +1,13 @@
+node_modules/
+.python/
+data/*.png
+*.tsbuildinfo
+dist/
+.env*
+!.env.example
+data/*.pdf
+data/*.txt
+data/checks/
+__pycache__/
+*.tar.gz
+.openai/*.local.*
