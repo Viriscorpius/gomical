@@ -68,6 +68,9 @@ export type Schedule = {
   version_id: string | null;
   status: "pending_review" | "verified";
   note: string;
+  source_page?: number;
+  source_row?: string;
+  rules?: Record<string, { source_rule: string }>;
 };
 export const areaId = "osaka-daito-morofuku-3";
 export function japanToday(now = new Date()) {

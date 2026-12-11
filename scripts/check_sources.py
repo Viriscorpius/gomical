@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 import pdfplumber
 from bs4 import BeautifulSoup
-from daito import AREA, PAGE_URL, materialize
+from daito import AREA, PAGE_URL, citywide_bundle, schedule_for_address
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / 'data/checks'
@@ -40,8 +40,9 @@ def write_json(path, obj):
 
 def run(local_pdf=None, publish=False):
     now = datetime.now(timezone.utc).isoformat()
-    review = json.loads((ROOT/'data/reviewed-daito-2026.json').read_text(encoding='utf-8'))
-    previous = json.loads((ROOT/'public/schedule.json').read_text(encoding='utf-8'))
+    review = json.loads((ROOT/'data/reviewed-daito-citywide-2026.json').read_text(encoding='utf-8'))
+    previous_path=ROOT/'public/daito.json'
+    previous=json.loads(previous_path.read_text(encoding='utf-8')) if previous_path.exists() else None
     report = {'checked_at': now, 'source_url': PAGE_URL, 'publication_date': None, 'page_updated_at': None,
               'status': 'pending_review', 'sources': [], 'changes': {}, 'issues': []}
     candidates = []
@@ -68,39 +69,49 @@ def run(local_pdf=None, publish=False):
         if not content.startswith(b'%PDF'):
             raise ValueError('Invalid PDF signature')
         with pdfplumber.open(io.BytesIO(content)) as pdf:
-            texts = [p.extract_text() or '' for p in pdf.pages]
-            source = {'url': url, 'sha256': digest, 'pages': len(texts), 'publication_date': None, 'page_updated_at': report['page_updated_at']}
+            texts = {str(i+1):pdf.pages[i].crop((0,0,pdf.pages[i].width,pdf.pages[i].height)).extract_text() or '' for i in [1,2] if i<len(pdf.pages)}
+            source = {'url': url, 'sha256': digest, 'pages': len(pdf.pages), 'publication_date': None, 'page_updated_at': report['page_updated_at']}
             report['sources'].append(source)
             write_json(REPORT/f'{digest}.json', {'source': source, 'pages': texts})
             if digest != review['sha256'] or url != review['pdf_url']:
                 report['issues'].append(f'Unreviewed PDF: {url} ({digest})')
                 continue
-            # Check layout anchors as well as hash. Never map by neighbourhood alone.
-            row = pdf.pages[2].crop(tuple(review['row_bbox'])).extract_text() or ''
-            normalized = re.sub(r'\s+', '', row)
-            if not all(re.sub(r'\s+', '', value) in normalized for value in review['required_anchors']):
-                report['issues'].append('Exact chome row validation failed')
+            # Validate every visible source row, not only the default address.
+            mismatches=[]
+            for profile in review['profiles']:
+                page=pdf.pages[profile['source_page']-1]
+                row=page.crop(tuple(profile['row_bbox'])).extract_text() or ''
+                normalized=re.sub(r'\s+', '', row)
+                if not all(re.sub(r'\s+', '', cell) in normalized for cell in profile['source_cells']):
+                    mismatches.append(profile['label_ja'])
+            if mismatches:
+                report['issues'].append('Source row validation failed: '+', '.join(mismatches))
                 continue
-            approved = materialize(review)
+            approved=citywide_bundle(review,now)
     if report['page_updated_at'] != review['page_updated_at']:
         report['issues'].append('Page publication/update stamp changed; review page notices')
     if approved is not None and not report['issues']:
-        def keys(rows): return {(r['date'], r['category_id']) for r in rows}
-        report['changes'] = {'added': sorted(keys(approved)-keys(previous['records'])),
-                             'removed': sorted(keys(previous['records'])-keys(approved))}
-        report['status'] = 'validated'
-        output = {'area_id': AREA, 'records': approved, 'coverage': {'start': review['start'], 'end': review['end']},
-                  'verified_at': review['reviewed_at'], 'checked_at': now, 'source_url': PAGE_URL,
-                  'pdf_url': review['pdf_url'], 'publication_date': None, 'page_updated_at': review['page_updated_at'],
-                  'version_id': review['version_id'], 'status': 'verified', 'note': review['note']}
+        def keys(bundle):
+            return {(a['id'],d,c) for a in bundle['addresses'] if a['profile_id']
+                    for d,c,_ in bundle['profiles'][a['profile_id']]['dates']}
+        before=keys(previous) if previous else set()
+        report['changes']={'added':sorted(keys(approved)-before),'removed':sorted(before-keys(approved))}
+        report['address_count']=len(approved['addresses'])
+        report['source_row_count']=len(approved['profiles'])
+        report['status']='validated'
         if publish:
-            url, key = os.environ.get('SUPABASE_URL'), os.environ.get('SUPABASE_SERVICE_ROLE_KEY')
+            outputs=[schedule_for_address(approved,a) for a in approved['addresses'] if a['profile_id']]
+            url,key=os.environ.get('SUPABASE_URL'),os.environ.get('SUPABASE_SERVICE_ROLE_KEY')
+            if bool(url)!=bool(key):
+                raise ValueError('Both Supabase backend variables must be configured')
             if url and key:
-                response = requests.post(url.rstrip('/')+'/rest/v1/rpc/publish_schedule',
-                    headers={'apikey': key, 'Authorization': 'Bearer '+key},
-                    json={'payload': output, 'source_hash': review['sha256'], 'audit': report}, timeout=60)
+                response=requests.post(url.rstrip('/')+'/rest/v1/rpc/publish_daito_schedules',
+                    headers={'apikey':key,'Authorization':'Bearer '+key},
+                    json={'payloads':outputs,'source_hash':review['sha256'],'audit':report},timeout=120)
                 response.raise_for_status()
-            write_json(ROOT/'public/schedule.json', output)
+            # Canonical citywide snapshot is replaced only after full validation.
+            write_json(ROOT/'public/daito.json',approved)
+            write_json(ROOT/'public/schedule.json',next(o for o in outputs if o['area_id']==AREA))
     else:
         report['issues'].append('Existing published schedule retained; no unvalidated updates published')
     write_json(REPORT/'latest.json', report)

@@ -1,4 +1,5 @@
 node_modules/
+legacy-launchers/
 .python/
 data/*.png
 *.tsbuildinfo
@@ -7,6 +8,10 @@ dist/
 !.env.example
 data/*.pdf
 data/*.txt
+data/tables.json
+data/table-rows.json
+data/found-tables.json
+data/visible-tables.json
 data/checks/
 __pycache__/
 *.tar.gz

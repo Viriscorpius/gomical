@@ -35,7 +35,7 @@ jobs:
         run: |
           git config user.name 'GomiCal source checker'
           git config user.email 'gomical-source-checker@users.noreply.github.com'
-          git add public/schedule.json
+          git add public/schedule.json public/daito.json
           if ! git diff --cached --quiet; then
             git commit -m 'Update validated Daito source snapshot'
             git push

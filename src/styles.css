@@ -23,7 +23,21 @@
 }
 body {
   margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+.pwa-controls {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+  color: var(--green);
+  font-size: 13px;
+}
+.pwa-controls summary { cursor: pointer; font-weight: 600; }
+.pwa-help { max-width: 660px; color: var(--ink); line-height: 1.7; }
+.pwa-help p { margin: 10px 0; }
+.pwa-update { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 button,
 input,
 select {
@@ -1391,5 +1405,188 @@ footer {
   }
   .modal h2 {
     font-size: 21px;
+  }
+}
+.address-search {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 11px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.address-results {
+  max-height: 175px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+.address-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.address-results button:hover {
+  background: var(--soft);
+}
+.address-results strong {
+  display: block;
+  font-size: 12px;
+}
+.address-results span {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.address-results p {
+  padding: 12px;
+  margin: 0;
+}
+.coverage-strip {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 25px;
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--soft);
+}
+.address-button {
+  max-width: 390px;
+}
+.address-button strong {
+  overflow-wrap: anywhere;
+}
+.rule-details {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.large-garbage-guide {
+  margin: 24px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.large-garbage-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  text-align: left;
+  border-radius: 14px;
+  color: var(--green);
+}
+.large-garbage-toggle span {
+  flex: 1;
+}
+.large-garbage-toggle strong {
+  display: block;
+  font-size: 15px;
+}
+.large-garbage-toggle small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.large-garbage-toggle .expanded {
+  transform: rotate(180deg);
+}
+.large-garbage-content {
+  padding: 24px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.large-garbage-content h2 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.large-garbage-content h3 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.large-garbage-content a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.large-garbage-content a svg {
+  display: inline;
+  vertical-align: middle;
+}
+.large-garbage-fees {
+  margin: 16px 0 24px;
+}
+.large-garbage-fees > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+.large-garbage-fees dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.large-garbage-steps {
+  list-style: decimal;
+  padding-left: 24px;
+  margin: 0;
+}
+.large-garbage-steps li {
+  padding-left: 6px;
+  margin-bottom: 20px;
+}
+.large-garbage-steps li::marker {
+  color: var(--green);
+  font-weight: 700;
+}
+.large-garbage-source {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  font-size: 11px;
+}
+@media (max-width: 700px) {
+  .large-garbage-toggle {
+    padding: 16px;
+    gap: 10px;
+  }
+  .large-garbage-toggle strong {
+    font-size: 14px;
+  }
+  .large-garbage-content {
+    padding: 18px 16px;
+  }
+}
+@media (max-width: 700px) {
+  .coverage-strip {
+    padding: 12px 15px;
+    font-size: 9px;
+  }
+  .address-button {
+    max-width: none;
+  }
+  .address-button > span:nth-child(2) {
+    display: block;
+  }
+  .address-button small {
+    margin-bottom: 5px;
+  }
+  .address-button em {
+    margin-top: 3px;
   }
 }

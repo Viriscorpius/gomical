@@ -5,8 +5,9 @@ create table municipalities (
 );
 create table collection_areas (
  id text primary key, municipality_id text not null references municipalities(id),
- neighbourhood_ja text not null, neighbourhood_en text not null, chome integer not null check(chome>0),
- unique(municipality_id, neighbourhood_ja, chome)
+ neighbourhood_ja text not null, neighbourhood_en text not null, chome integer check(chome>0),
+ sector text check(sector in ('west','east')),
+ unique nulls not distinct(municipality_id, neighbourhood_ja, chome,sector)
 );
 create table garbage_categories (id text primary key, name_ja text not null, name_en text not null);
 create table official_sources (
@@ -26,7 +27,8 @@ create unique index one_published_version on schedule_versions(area_id) where st
 -- Actual dates are separate from non-authoritative recurring rule metadata.
 create table collection_rules (
  id bigint generated always as identity primary key, version_id text not null references schedule_versions(id),
- category_id text not null references garbage_categories(id), rule jsonb not null, evidence text not null
+ category_id text not null references garbage_categories(id), rule jsonb not null, evidence text not null,
+ unique(version_id,category_id)
 );
 create table collection_dates (
  date date not null, category_id text not null references garbage_categories(id), area_id text not null,
@@ -48,7 +50,7 @@ create table published_schedules (
 );
 
 insert into municipalities values ('osaka-daito','大阪府','Osaka','大東市','Daito City','daito_v1');
-insert into collection_areas values ('osaka-daito-morofuku-3','osaka-daito','諸福','Morofuku',3);
+insert into collection_areas(id,municipality_id,neighbourhood_ja,neighbourhood_en,chome) values ('osaka-daito-morofuku-3','osaka-daito','諸福','Morofuku',3);
 insert into garbage_categories values
  ('general','一般ごみ','General garbage'), ('plastic','プラスチック製容器包装','Plastic packaging'),
  ('pet','ペットボトル','PET bottles'), ('cans','空き缶・空きびん','Cans and glass bottles'),
@@ -93,7 +95,7 @@ begin
  end if;
  insert into official_sources values(source,municipality,payload->>'source_url',payload->>'pdf_url',source_hash,
    (payload->>'publication_date')::date,(payload->>'page_updated_at')::date,(payload->>'checked_at')::timestamptz)
- on conflict(id) do update set checked_at=excluded.checked_at
+ on conflict(id) do update set checked_at=excluded.checked_at,publication_date=excluded.publication_date,page_updated_at=excluded.page_updated_at
    where official_sources.sha256=excluded.sha256;
  if not found then raise exception 'Source id already bound to different bytes'; end if;
  update schedule_versions set status='superseded' where area_id=area and status='published' and id<>version;
@@ -105,6 +107,9 @@ begin
  insert into collection_dates(date,category_id,area_id,source_id,version_id,verification_status,evidence,source_page)
  select (r->>'date')::date,r->>'category_id',area,source,version,r->>'status',r->>'evidence',(r->>'source_page')::int
  from jsonb_array_elements(payload->'records') r;
+ insert into collection_rules(version_id,category_id,rule,evidence)
+ select version,key,value,value->>'evidence' from jsonb_each(payload->'rules')
+ on conflict(version_id,category_id) do update set rule=excluded.rule,evidence=excluded.evidence;
  insert into published_schedules values(area,version,payload)
  on conflict(area_id) do update set version_id=excluded.version_id,payload=excluded.payload;
  insert into update_history(area_id,version_id,checked_at,status,source_url,changes,issues)
@@ -112,3 +117,32 @@ begin
 end $$;
 revoke all on function publish_schedule(jsonb,text,jsonb) from public,anon,authenticated;
 grant execute on function publish_schedule(jsonb,text,jsonb) to service_role;
+
+
+-- Publish all supported Daito addresses in one transaction. Unknown addresses
+-- receive no dates. Only the backend service role can register/publish areas.
+create function publish_daito_schedules(payloads jsonb, source_hash text, audit jsonb) returns void
+language plpgsql security definer set search_path=public
+as $$
+declare item jsonb; addr jsonb;
+begin
+ if jsonb_typeof(payloads) is distinct from 'array' or jsonb_array_length(payloads)=0
+    or audit->>'status' is distinct from 'validated' then
+   raise exception 'A complete validated batch is required';
+ end if;
+ perform pg_advisory_xact_lock(hashtext('osaka-daito-citywide'));
+ for item in select value from jsonb_array_elements(payloads) loop
+   addr:=item->'address';
+   if addr->>'id' is distinct from item->>'area_id' or addr->>'profile_id' is null
+      or addr->>'status' is distinct from 'supported' then
+     raise exception 'Invalid Daito address mapping';
+   end if;
+   insert into collection_areas(id,municipality_id,neighbourhood_ja,neighbourhood_en,chome,sector)
+   values(addr->>'id','osaka-daito',addr->>'neighbourhood_ja',addr->>'neighbourhood_en',
+          (addr->>'chome')::int,addr->>'sector')
+   on conflict(id) do nothing;
+   perform publish_schedule(item,source_hash,audit);
+ end loop;
+end $$;
+revoke all on function publish_daito_schedules(jsonb,text,jsonb) from public,anon,authenticated;
+grant execute on function publish_daito_schedules(jsonb,text,jsonb) to service_role;

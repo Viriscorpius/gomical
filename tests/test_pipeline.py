@@ -20,9 +20,11 @@ class PublicationGateTests(unittest.TestCase):
             root=Path(directory)
             (root/'data').mkdir()
             (root/'public').mkdir()
-            review=json.loads((ROOT/'data/reviewed-daito-2026.json').read_text(encoding='utf-8'))
-            (root/'data/reviewed-daito-2026.json').write_text(json.dumps(review),encoding='utf-8')
+            review=json.loads((ROOT/'data/reviewed-daito-citywide-2026.json').read_text(encoding='utf-8'))
+            (root/'data/reviewed-daito-citywide-2026.json').write_text(json.dumps(review),encoding='utf-8')
             snapshot=(ROOT/'public/schedule.json').read_bytes()
+            citywide=(ROOT/'public/daito.json').read_bytes()
+            (root/'public/daito.json').write_bytes(citywide)
             (root/'public/schedule.json').write_bytes(snapshot)
             pdf=root/'changed.pdf'
             pdf.write_bytes(b'%PDF modified fixture')
@@ -33,12 +35,13 @@ class PublicationGateTests(unittest.TestCase):
                 result=checker.run(pdf,publish=True)
             self.assertEqual(result['status'],'pending_review')
             self.assertEqual((root/'public/schedule.json').read_bytes(),snapshot)
+            self.assertEqual((root/'public/daito.json').read_bytes(),citywide)
             self.assertTrue(any('Unreviewed PDF' in issue for issue in result['issues']))
 
     def test_review_manifest_has_real_source_hash(self):
-        review=json.loads((ROOT/'data/reviewed-daito-2026.json').read_text(encoding='utf-8'))
+        review=json.loads((ROOT/'data/reviewed-daito-citywide-2026.json').read_text(encoding='utf-8'))
         self.assertEqual(len(review['sha256']),64)
-        self.assertEqual(review['required_anchors'][0],'諸福3丁目')
+        self.assertEqual(len(review['profiles']),57)
         self.assertIsNone(review['publication_date'])
 
 if __name__=='__main__': unittest.main()

@@ -36,13 +36,21 @@ import {
   type Schedule,
 } from "./model";
 import { loadSchedule, readPreference, savePreference } from "./storage";
-import seed from "../public/schedule.json";
+import { AddressPicker } from "./AddressPicker";
+import { LargeGarbageGuide } from "./LargeGarbageGuide";
+import { PwaControls } from "./PwaControls";
+import {
+  bundledSchedule,
+  defaultAddress,
+  getAddress,
+  type Address,
+} from "./data";
 import "./styles.css";
 const icons = [Trash2, Package, Milk, Wine, Plug];
-function App() {
+export function App() {
   const [ja, setJa] = useState(false),
     [dark, setDark] = useState(false),
-    [view, setView] = useState<"table" | "calendar">("table"),
+    [view, setView] = useState<"table" | "calendar">("calendar"),
     [month, setMonth] = useState(japanToday().slice(0, 7)),
     [selected, setSelected] = useState<CategoryId[]>(
       categories.map((c) => c.id),
@@ -52,10 +60,15 @@ function App() {
     [end, setEnd] = useState(""),
     [addressOpen, setAddressOpen] = useState(false),
     [sourceOpen, setSourceOpen] = useState(false),
-    [schedule, setSchedule] = useState(seed as Schedule),
+    [chosenAddress, setChosenAddress] = useState(defaultAddress),
+    [loadedSchedule, setSchedule] = useState(bundledSchedule(areaId)),
     [offline, setOffline] = useState(false),
     [ready, setReady] = useState(false),
     [error, setError] = useState("");
+  const schedule =
+    loadedSchedule.area_id === chosenAddress.id
+      ? loadedSchedule
+      : bundledSchedule(chosenAddress.id);
   const t = (en: string, jp: string) => (ja ? jp : en),
     today = japanToday();
   useEffect(() => {
@@ -68,7 +81,8 @@ function App() {
       ),
       readPreference("address", areaId),
     ])
-      .then(([j, d, c]) => {
+      .then(([j, d, c, a]) => {
+        setChosenAddress(getAddress(a));
         setJa(j);
         setDark(d);
         setSelected(c);
@@ -78,16 +92,6 @@ function App() {
         setReady(true);
         setError("Local preferences are unavailable.");
       });
-    loadSchedule()
-      .then((r) => {
-        setSchedule(r.schedule);
-        setOffline(r.offline);
-      })
-      .catch(() =>
-        setError(
-          "Local storage is unavailable. Displaying the bundled schedule.",
-        ),
-      );
     const online = () => setOffline(!navigator.onLine);
     window.addEventListener("online", online);
     window.addEventListener("offline", online);
@@ -96,6 +100,37 @@ function App() {
       window.removeEventListener("offline", online);
     };
   }, []);
+  useEffect(() => {
+    let cancelled = false;
+    setSchedule(bundledSchedule(chosenAddress.id));
+    loadSchedule(chosenAddress.id)
+      .then((result) => {
+        if (!cancelled) {
+          setSchedule(result.schedule);
+          setOffline(result.offline);
+        }
+      })
+      .catch(() => {
+        if (!cancelled)
+          setError(
+            t(
+              "Storage unavailable; showing the bundled schedule.",
+              "保存機能を利用できないため、同梱の予定を表示しています。",
+            ),
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chosenAddress.id]);
+  const chooseAddress = (address: Address) => {
+    setChosenAddress(address);
+    setAddressOpen(false);
+    setError("");
+    void savePreference("address", address.id).catch(() =>
+      setError(t("Could not save address.", "住所を保存できませんでした。")),
+    );
+  };
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.lang = ja ? "ja" : "en";
@@ -183,7 +218,7 @@ function App() {
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = `gomical-morofuku-3-${month}.csv`;
+    a.download = `gomical-${chosenAddress.id}-${month}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -194,7 +229,15 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="GomiCal home">
+        <a
+          className="brand"
+          href={
+            window.location.protocol === "file:"
+              ? window.location.href
+              : import.meta.env.BASE_URL
+          }
+          aria-label="GomiCal home"
+        >
           <span className="brand-mark">
             <Recycle size={23} />
           </span>
@@ -220,6 +263,7 @@ function App() {
         </div>
       </header>
       <main>
+        <PwaControls ja={ja} />
         <div className="page-heading">
           <div>
             <div className="eyebrow">YOUR NEIGHBOURHOOD, A LITTLE GREENER</div>
@@ -242,7 +286,9 @@ function App() {
             </span>
             <span>
               <small>{t("YOUR COLLECTION AREA", "収集エリア")}</small>
-              <strong>{t("Morofuku 3-chome", "諸福3丁目")}</strong>
+              <strong>
+                {t(chosenAddress.label_en, chosenAddress.label_ja)}
+              </strong>
               <em>{t("Daito City, Osaka", "大阪府 大東市")}</em>
             </span>
             <ChevronDown size={17} />
@@ -367,6 +413,7 @@ function App() {
             </div>
           </div>
         </section>
+        <LargeGarbageGuide ja={ja} />
         <section className="categories-section">
           <div className="section-mini">
             <h2>{t("Know what goes out", "種類ごとの収集予定")}</h2>
@@ -423,6 +470,44 @@ function App() {
           </div>
         </section>
         <section className="schedule-panel">
+          <div className="coverage-strip">
+            <span>
+              {t(
+                "Daito City · 57 official collection areas",
+                "大東市・公式57収集区域",
+              )}
+            </span>
+            <span>
+              {t(
+                "Reviewed coverage: 1 Apr 2026 – 31 Mar 2027",
+                "確認対象期間：2026年4月1日～2027年3月31日",
+              )}
+            </span>
+          </div>
+          {!schedule.coverage && (
+            <div className="notice">
+              {t(
+                "No verified household schedule for this address. Contact Daito City Environment Office: 072-870-9265.",
+                "この住所の家庭ごみ収集予定は未確認です。大東市環境室（072-870-9265）へご確認ください。",
+              )}
+            </div>
+          )}
+          {schedule.coverage &&
+            (month < schedule.coverage.start.slice(0, 7) ||
+              month > schedule.coverage.end.slice(0, 7)) && (
+              <div className="notice">
+                {t(
+                  "This month is outside the reviewed calendar. Dates are unknown; next-year rules have not been assumed.",
+                  "この月は確認済みカレンダーの対象外です。日付は未確認で、翌年度のルールは推測しません。",
+                )}{" "}
+                <button
+                  className="source-link"
+                  onClick={() => setMonth(schedule.coverage!.start.slice(0, 7))}
+                >
+                  {t("Go to covered year", "対象年度に戻る")}
+                </button>
+              </div>
+            )}
           <div className="schedule-heading">
             <div>
               <h2>{t("Your collection calendar", "ごみ収集カレンダー")}</h2>
@@ -745,63 +830,12 @@ function App() {
         <span>大阪府 · 大東市</span>
       </footer>
       {addressOpen && (
-        <div className="modal-backdrop" onClick={() => setAddressOpen(false)}>
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="address-title"
-            className="modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="modal-close icon-button"
-              aria-label="Close"
-              onClick={() => setAddressOpen(false)}
-            >
-              <X size={20} />
-            </button>
-            <MapPin className="modal-symbol" />
-            <h2 id="address-title">
-              {t("Your collection area", "収集エリアを選択")}
-            </h2>
-            <p>
-              {t(
-                "Select your chome for the right schedule. No house number needed.",
-                "丁目ごとに予定が異なります。番地の入力は不要です。",
-              )}
-            </p>
-            {[
-              ["Prefecture / 都道府県", "Osaka / 大阪府"],
-              ["Municipality / 市区町村", "Daito City / 大東市"],
-              ["Neighbourhood / 町名", "Morofuku / 諸福"],
-              ["Chome / 丁目", "3-chome / 3丁目"],
-            ].map(([label, value]) => (
-              <label className="field" key={label}>
-                {label}
-                <select defaultValue={value}>
-                  <option>{value}</option>
-                </select>
-              </label>
-            ))}
-            <div className="notice">
-              {t(
-                "Version 1 supports Morofuku 3-chome. Other areas are not yet verified.",
-                "バージョン1は諸福3丁目に対応。他のエリアは未確認です。",
-              )}
-            </div>
-            <button
-              className="primary-button"
-              onClick={() => {
-                void savePreference("address", areaId).catch(() =>
-                  setError("Could not save address."),
-                );
-                setAddressOpen(false);
-              }}
-            >
-              {t("Save collection area", "このエリアを保存")}
-            </button>
-          </section>
-        </div>
+        <AddressPicker
+          current={chosenAddress}
+          ja={ja}
+          onSave={chooseAddress}
+          onClose={() => setAddressOpen(false)}
+        />
       )}
       {sourceOpen && (
         <div className="modal-backdrop" onClick={() => setSourceOpen(false)}>
@@ -825,8 +859,8 @@ function App() {
             </h2>
             <p>
               {t(
-                "Checkmarks include dates calculated from reviewed official rules. Only boundary dates explicitly printed in the PDF have individually verified status.",
-                "チェック印には公式ルールから計算した日付を含みます。PDFに明記された年末年始の境界日のみ、個別確認済みとして保存しています。",
+                "Checkmarks include dates calculated from reviewed official rules. Only dates explicitly printed in the PDF, including January changes, have individually verified status.",
+                "チェック印には公式ルールから計算した日付を含みます。PDFに明記された年末年始の境界日・1月の変更日のみ、個別確認済みとして保存しています。",
               )}
             </p>
             <dl>
@@ -836,17 +870,41 @@ function App() {
               <dd>{schedule.page_updated_at}</dd>
               <dt>{t("Schedule verification", "日付の照合")}</dt>
               <dd>{schedule.verified_at || t("Pending review", "確認待ち")}</dd>
+              <dt>{t("Collection area in source", "公式資料の収集区域")}</dt>
+              <dd>
+                {schedule.source_row || t("No explicit row", "該当行なし")}
+              </dd>
+              <dt>{t("Source PDF page", "PDFページ")}</dt>
+              <dd>{schedule.source_page || "—"}</dd>
               <dt>{t("Version", "バージョン")}</dt>
               <dd>{schedule.version_id || "—"}</dd>
             </dl>
             <div className="notice">
               {ja
-                ? "PDFの3ページ目（冊子2ページ）、諸福3丁目の行を照合しました。通常日は公式ルールから計算し、年末年始は記載の最終日・開始日を適用しています。悪天候による変更は公式ページでご確認ください。"
+                ? schedule.source_page
+                  ? `PDFの${schedule.source_page}ページ目、「${schedule.source_row}」の行に基づいています。通常日は公式ルールから計算し、年末年始の境界日と1月の変更日を適用しています。悪天候による変更は公式ページでご確認ください。`
+                  : "この住所の家庭ごみの収集予定は未確認です。大東市環境室（072-870-9265）へご確認ください。"
                 : schedule.note}
             </div>
+            {schedule.rules && (
+              <dl className="rule-details">
+                {categories.map((c) => (
+                  <React.Fragment key={c.id}>
+                    <dt>{ja ? c.ja : c.en}</dt>
+                    <dd>
+                      {schedule.rules?.[c.id]?.source_rule}
+                      {c.id === "small" ? " · 5・7・9・11・2月" : ""}
+                    </dd>
+                  </React.Fragment>
+                ))}
+              </dl>
+            )}
             <a
               className="primary-button"
-              href={schedule.pdf_url}
+              href={
+                schedule.pdf_url +
+                (schedule.source_page ? "#page=" + schedule.source_page : "")
+              }
               target="_blank"
               rel="noreferrer"
             >
@@ -868,8 +926,10 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const appRoot = document.getElementById("root");
+if (appRoot)
+  createRoot(appRoot).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
