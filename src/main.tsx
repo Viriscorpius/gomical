@@ -60,6 +60,7 @@ export function App() {
     [end, setEnd] = useState(""),
     [addressOpen, setAddressOpen] = useState(false),
     [sourceOpen, setSourceOpen] = useState(false),
+    [dateFiltersOpen, setDateFiltersOpen] = useState(false),
     [chosenAddress, setChosenAddress] = useState(defaultAddress),
     [loadedSchedule, setSchedule] = useState(bundledSchedule(areaId)),
     [offline, setOffline] = useState(false),
@@ -357,63 +358,7 @@ export function App() {
               <span className="spark s2">✧</span>
             </div>
           </div>
-          <div className="verification-card">
-            <div className="verification-top">
-              <span className="shield">
-                <ShieldCheck size={24} />
-              </span>
-              <span
-                className={
-                  "status " + (schedule.status === "verified" ? "verified" : "")
-                }
-              >
-                {schedule.status === "verified"
-                  ? t("Official rules reviewed", "公式ルール確認済み")
-                  : t("Verification pending", "日付を確認中")}
-              </span>
-            </div>
-            <h3>
-              {t(
-                "Official sources. Clear answers.",
-                "公式情報を、わかりやすく。",
-              )}
-            </h3>
-            <p>
-              {schedule.verified_at
-                ? t(
-                    "Dates calculated from official rules, with the published New Year exceptions.",
-                    "公式ルールと年末年始の例外に基づき、日付を計算しています。",
-                  )
-                : t(
-                    "We found Daito City’s calendar. Exact collection dates are awaiting review.",
-                    "大東市の公式カレンダーを確認しました。各収集日は照合待ちです。",
-                  )}
-            </p>
-            <button className="source-link" onClick={() => setSourceOpen(true)}>
-              {t("View source & verification", "出典・確認状況を見る")}
-              <ArrowUpRight size={16} />
-            </button>
-            <div className="checked">
-              {schedule.verified_at
-                ? t("Rules reviewed", "ルール確認")
-                : t("Last source check", "出典確認")}{" "}
-              ·{" "}
-              {schedule.verified_at || schedule.checked_at
-                ? new Date(
-                    (schedule.verified_at || schedule.checked_at)!,
-                  ).toLocaleString(locale, {
-                    timeZone: "Asia/Tokyo",
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }) + " JST"
-                : t("Not checked", "未確認")}
-            </div>
-          </div>
         </section>
-        <LargeGarbageGuide ja={ja} />
         <section className="categories-section">
           <div className="section-mini">
             <h2>{t("Know what goes out", "種類ごとの収集予定")}</h2>
@@ -434,6 +379,8 @@ export function App() {
                 <button
                   key={c.id}
                   aria-pressed={selected.includes(c.id)}
+                  aria-label={ja ? c.ja : c.en}
+                  title={ja ? c.ja : c.en}
                   className={
                     "category-card " + (!selected.includes(c.id) ? "muted" : "")
                   }
@@ -453,6 +400,11 @@ export function App() {
                       {selected.includes(c.id) && <Check size={12} />}
                     </span>
                   </div>
+                  <span className="category-mobile-label" aria-hidden="true">
+                    {ja
+                      ? ["一般", "プラ", "PET", "缶・びん", "小物"][i]
+                      : ["General", "Plastic", "PET", "Cans", "Other"][i]}
+                  </span>
                   <strong>{ja ? c.ja : c.en}</strong>
                   <span className="category-ja">{ja ? c.en : c.ja}</span>
                   <span className="category-next">
@@ -470,20 +422,6 @@ export function App() {
           </div>
         </section>
         <section className="schedule-panel">
-          <div className="coverage-strip">
-            <span>
-              {t(
-                "Daito City · 57 official collection areas",
-                "大東市・公式57収集区域",
-              )}
-            </span>
-            <span>
-              {t(
-                "Reviewed coverage: 1 Apr 2026 – 31 Mar 2027",
-                "確認対象期間：2026年4月1日～2027年3月31日",
-              )}
-            </span>
-          </div>
           {!schedule.coverage && (
             <div className="notice">
               {t(
@@ -572,7 +510,21 @@ export function App() {
                 {t("Today", "今日")}
               </button>
             </div>
-            <div className="date-range">
+            <button
+              className="date-filter-toggle"
+              aria-expanded={dateFiltersOpen || Boolean(start || end)}
+              aria-controls="date-range"
+              onClick={() => setDateFiltersOpen(!dateFiltersOpen)}
+            >
+              {t("Dates", "期間")}
+            </button>
+            <div
+              id="date-range"
+              className={
+                "date-range " +
+                (dateFiltersOpen || start || end ? "is-open" : "")
+              }
+            >
               <CalendarDays size={15} />
               <input
                 aria-label={t("Start date", "開始日")}
@@ -605,22 +557,6 @@ export function App() {
               {t("Export CSV", "CSV出力")}
             </button>
           </div>
-          {
-            <div className="schedule-notice">
-              <Info size={16} />
-              <span>
-                {schedule.verified_at
-                  ? t(
-                      "Dates calculated from official rules, including New Year exceptions. They are not individually confirmed by the city.",
-                      "日付は年末年始の例外を含む公式ルールから計算しています。市が各日付を個別に確認したものではありません。",
-                    )
-                  : t(
-                      "Exact dates are not verified yet. A dash means unknown, not “no collection”.",
-                      "収集日は未確認です。「—」は収集なしではなく、未確認を表します。",
-                    )}
-              </span>
-            </div>
-          }
           {start && end && start > end && (
             <div className="notice">
               {t(
@@ -754,36 +690,88 @@ export function App() {
                     }
                   >
                     <span>{Number(d.slice(-2))}</span>
-                    {dates.includes(d) &&
-                      categories
-                        .filter(
-                          (c) =>
-                            selected.includes(c.id) &&
-                            schedule.records.some(
-                              (r) => r.date === d && r.category_id === c.id,
-                            ),
-                        )
-                        .map((c) => (
-                          <div
-                            className="calendar-event"
-                            key={c.id}
-                            style={{ color: c.color, background: c.tint }}
-                          >
-                            <span
-                              className="dot"
-                              style={{ background: c.color }}
-                            />
-                            {ja ? c.ja : c.short}
-                          </div>
-                        ))}
+                    <div className="calendar-pickups">
+                      {dates.includes(d) &&
+                        categories
+                          .filter(
+                            (c) =>
+                              selected.includes(c.id) &&
+                              schedule.records.some(
+                                (r) => r.date === d && r.category_id === c.id,
+                              ),
+                          )
+                          .map((c) => {
+                            const Icon = icons[categories.indexOf(c)];
+                            const label = ja ? c.ja : c.en;
+                            return (
+                              <div
+                                className="calendar-event"
+                                key={c.id}
+                                role="img"
+                                aria-label={label}
+                                title={label}
+                                style={{ color: c.color, background: c.tint }}
+                              >
+                                <Icon
+                                  className="calendar-pickup-icon"
+                                  size={13}
+                                  aria-hidden="true"
+                                />
+                                <span className="calendar-event-label">
+                                  {ja ? c.ja : c.short}
+                                </span>
+                              </div>
+                            );
+                          })}
+                    </div>
                     {dates.includes(d) && !covered(d) && (
-                      <small>{t("Unverified", "未確認")}</small>
+                      <small title={t("Unverified", "未確認")}>
+                        <span className="calendar-unknown-label">
+                          {t("Unverified", "未確認")}
+                        </span>
+                        <span
+                          className="calendar-unknown-icon"
+                          aria-hidden="true"
+                        >
+                          ?
+                        </span>
+                      </small>
                     )}
                   </div>
                 ))}
               </div>
             </div>
           )}
+          {
+            <div className="schedule-notice">
+              <Info size={16} />
+              <span>
+                {schedule.verified_at
+                  ? t(
+                      "Dates calculated from official rules, including New Year exceptions. They are not individually confirmed by the city.",
+                      "日付は年末年始の例外を含む公式ルールから計算しています。市が各日付を個別に確認したものではありません。",
+                    )
+                  : t(
+                      "Exact dates are not verified yet. A dash means unknown, not “no collection”.",
+                      "収集日は未確認です。「—」は収集なしではなく、未確認を表します。",
+                    )}
+              </span>
+            </div>
+          }
+          <div className="coverage-strip">
+            <span>
+              {t(
+                "Daito City · 57 official collection areas",
+                "大東市・公式57収集区域",
+              )}
+            </span>
+            <span>
+              {t(
+                "Reviewed coverage: 1 Apr 2026 – 31 Mar 2027",
+                "確認対象期間：2026年4月1日～2027年3月31日",
+              )}
+            </span>
+          </div>
           <div className="table-footer">
             <label>
               <input
@@ -803,6 +791,23 @@ export function App() {
             </span>
           </div>
         </section>
+        <div className="verification-card verification-compact">
+          <ShieldCheck size={16} aria-hidden="true" />
+          <span
+            className={
+              "status " + (schedule.status === "verified" ? "verified" : "")
+            }
+          >
+            {schedule.status === "verified"
+              ? t("Official rules reviewed", "公式ルール確認済み")
+              : t("Verification pending", "日付を確認中")}
+          </span>
+          <button className="source-link" onClick={() => setSourceOpen(true)}>
+            {t("View source & verification", "出典・確認状況を見る")}
+            <ArrowUpRight size={16} />
+          </button>
+        </div>
+        <LargeGarbageGuide ja={ja} />
         <div className="bottom-note">
           <Leaf size={18} />
           <span>
