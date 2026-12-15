@@ -39,6 +39,7 @@ import { loadSchedule, readPreference, savePreference } from "./storage";
 import { AddressPicker } from "./AddressPicker";
 import { LargeGarbageGuide } from "./LargeGarbageGuide";
 import { PwaControls } from "./PwaControls";
+import { DailyPickupReminder } from "./DailyPickupReminder";
 import {
   bundledSchedule,
   defaultAddress,
@@ -63,6 +64,7 @@ export function App() {
     [dateFiltersOpen, setDateFiltersOpen] = useState(false),
     [chosenAddress, setChosenAddress] = useState(defaultAddress),
     [loadedSchedule, setSchedule] = useState(bundledSchedule(areaId)),
+    [scheduleReadyId, setScheduleReadyId] = useState(""),
     [offline, setOffline] = useState(false),
     [ready, setReady] = useState(false),
     [error, setError] = useState("");
@@ -103,22 +105,26 @@ export function App() {
   }, []);
   useEffect(() => {
     let cancelled = false;
+    setScheduleReadyId("");
     setSchedule(bundledSchedule(chosenAddress.id));
     loadSchedule(chosenAddress.id)
       .then((result) => {
         if (!cancelled) {
           setSchedule(result.schedule);
           setOffline(result.offline);
+          setScheduleReadyId(chosenAddress.id);
         }
       })
       .catch(() => {
-        if (!cancelled)
+        if (!cancelled) {
+          setScheduleReadyId(chosenAddress.id);
           setError(
             t(
               "Storage unavailable; showing the bundled schedule.",
               "保存機能を利用できないため、同梱の予定を表示しています。",
             ),
           );
+        }
       });
     return () => {
       cancelled = true;
@@ -229,6 +235,16 @@ export function App() {
   });
   return (
     <div className="app-shell">
+      <DailyPickupReminder
+        schedule={schedule}
+        ja={ja}
+        enabled={
+          ready &&
+          scheduleReadyId === chosenAddress.id &&
+          !addressOpen &&
+          !sourceOpen
+        }
+      />
       <header className="topbar">
         <a
           className="brand"
