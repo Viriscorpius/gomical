@@ -68,7 +68,8 @@ describe("morning collection reminders", () => {
       morningPickups(schedule, new Date("2027-12-12T08:00:00+09:00")),
     ).toEqual([]);
   });
-  it("shows once per day, including across app reloads and Strict Mode", () => {
+  it("shows again on each reopening and reload, even after an earlier daily reminder", () => {
+    localStorage.setItem(`gomical:pickup-reminder:${areaId}`, "2026-12-12");
     const app = render(
       <React.StrictMode>
         <DailyPickupReminder schedule={schedule} ja={false} enabled />
@@ -78,11 +79,25 @@ describe("morning collection reminders", () => {
       "Plastic packaging",
     );
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
-    fireEvent(window, new Event("focus"));
     expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent(window, new Event("focus"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
     app.unmount();
     render(<DailyPickupReminder schedule={schedule} ja={false} enabled />);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+  it("stays dismissed while using the app, then reappears when returning from the background", () => {
+    render(<DailyPickupReminder schedule={schedule} ja={false} enabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    act(() => vi.advanceTimersByTime(60_000));
     expect(screen.queryByRole("dialog")).toBeNull();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
   it("waits for saved address and schedule readiness", () => {
     const app = render(
@@ -100,6 +115,9 @@ describe("morning collection reminders", () => {
     act(() => {
       vi.advanceTimersByTime(1000);
     });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent(window, new Event("focus"));
+    fireEvent(window, new Event("pageshow"));
     expect(screen.queryByRole("dialog")).toBeNull();
     vi.setSystemTime(new Date("2026-12-15T08:00:00+09:00"));
     fireEvent(document, new Event("visibilitychange"));

@@ -36,7 +36,6 @@ export function DailyPickupReminder({
   enabled: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const seen = useRef(new Set<string>());
   const [reminder, setReminder] = useState<{
     date: string;
     areaId: string;
@@ -69,22 +68,11 @@ export function DailyPickupReminder({
         setReminder(null);
         return;
       }
-      const key = `gomical:pickup-reminder:${schedule.area_id}`;
-      const token = `${key}:${date}`;
       setReminder((current) =>
         current?.areaId === schedule.area_id && current.date === date
           ? current
-          : null,
+          : { date, areaId: schedule.area_id, pickups },
       );
-      if (seen.current.has(token)) return;
-      try {
-        if (localStorage.getItem(key) === date) return;
-        localStorage.setItem(key, date);
-      } catch {
-        /* Keep a session fallback if browser storage is unavailable. */
-      }
-      seen.current.add(token);
-      setReminder({ date, areaId: schedule.area_id, pickups });
     };
     check();
     // iOS often resumes the existing app instead of loading it again.

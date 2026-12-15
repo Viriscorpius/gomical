@@ -6,7 +6,7 @@ React + TypeScript + Vite + Tailwind PWA for Japanese collection calendars. Dait
 
 The hosted build includes offline caching, an Apple home-screen icon, installation help in English/Japanese, and an **Update & reload** button when a new version is ready. Each device saves its own address and preferences; these do not sync between devices.
 
-The installed app shows a collection-day popup on its first opening between midnight and 10 am **Japan time**. It uses the saved address and all scheduled categories, including categories hidden by calendar filters. It remembers the reminder per address/day on that device, checks again when the app resumes, and closes an open popup at 10 am. No reminder is shown on noncollection days or outside reviewed schedule coverage. This is an in-app reminder; it requires opening the app and works with its offline schedule.
+The installed app shows a collection-day popup every time it opens or returns from the background between midnight and 10 am **Japan time**, even if it was dismissed earlier that morning. It uses the saved address and all scheduled categories, including categories hidden by calendar filters, and closes an open popup at 10 am. No reminder is shown on noncollection days or outside reviewed schedule coverage. This is an in-app reminder; it requires opening the app and works with its offline schedule.
 
 1. Sign in at [GitHub](https://github.com/new) and create a **public** repository named `gomical`. Leave the README, license, and `.gitignore` options unchecked so the repository is empty.
 2. In PowerShell, open this project folder. Replace `YOUR-USERNAME` below with your GitHub username, then run:
