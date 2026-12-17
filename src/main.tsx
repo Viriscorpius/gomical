@@ -40,6 +40,7 @@ import { AddressPicker } from "./AddressPicker";
 import { LargeGarbageGuide } from "./LargeGarbageGuide";
 import { PwaControls } from "./PwaControls";
 import { DailyPickupReminder } from "./DailyPickupReminder";
+import { CollectionAlerts } from "./CollectionAlerts";
 import {
   bundledSchedule,
   defaultAddress,
@@ -824,6 +825,11 @@ export function App() {
           </button>
         </div>
         <LargeGarbageGuide ja={ja} />
+        <CollectionAlerts
+          areaId={chosenAddress.id}
+          ja={ja}
+          covered={Boolean(schedule.coverage)}
+        />
         <div className="bottom-note">
           <Leaf size={18} />
           <span>

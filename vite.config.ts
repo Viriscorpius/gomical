@@ -33,6 +33,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ["collection-push.js"],
         globPatterns: ["**/*.{js,css,html,svg,png,json,ico}"],
         cleanupOutdatedCaches: true,
         navigateFallback: "index.html",
