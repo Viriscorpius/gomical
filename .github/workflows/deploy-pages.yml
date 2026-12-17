@@ -40,6 +40,7 @@ jobs:
       - name: Build installable app
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          VITE_ALERTS_API_URL: ${{ vars.GOMICAL_ALERTS_API_URL }}
         run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:

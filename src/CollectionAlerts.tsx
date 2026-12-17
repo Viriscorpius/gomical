@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { publicKey } from "./push-key.json";
 
@@ -7,14 +7,40 @@ const setupUrl =
 const testUrl =
   "https://github.com/Viriscorpius/gomical/actions/workflows/collection-alerts.yml";
 
+const alertsApi = import.meta.env.VITE_ALERTS_API_URL;
+const tokenKey = "gomical:alert-device-token";
+
+async function syncPhone(details?: object) {
+  let token = localStorage.getItem(tokenKey);
+  if (!token && !details) return;
+  if (!token) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    localStorage.setItem(tokenKey, token);
+  }
+  const result = await fetch(new URL("/v1/phone", alertsApi), {
+    method: details ? "PUT" : "DELETE",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: details ? JSON.stringify(details) : undefined,
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!result.ok) throw new Error("Could not sync collection alerts");
+}
+
 export function CollectionAlerts({
   areaId,
   ja,
   covered,
+  ready,
 }: {
   areaId: string;
   ja: boolean;
   covered: boolean;
+  ready: boolean;
 }) {
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
   const [subscription, setSubscription] = useState<PushSubscription | null>(
@@ -22,6 +48,9 @@ export function CollectionAlerts({
   );
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [syncAttempt, setSyncAttempt] = useState(0);
+  const pendingSync = useRef(Promise.resolve());
+  const disabling = useRef(false);
   const t = (en: string, jp: string) => (ja ? jp : en);
   const phone = navigator as Navigator & {
     standalone?: boolean;
@@ -64,6 +93,39 @@ export function CollectionAlerts({
     };
   }, [available, phone]);
 
+  useEffect(() => {
+    if (!alertsApi || !subscription || !ready || disabling.current) return;
+    let disposed = false;
+    const sync = () => {
+      if (!navigator.onLine || disabling.current) return;
+      pendingSync.current = pendingSync.current.then(async () => {
+        if (disposed || disabling.current) return;
+        try {
+          await syncPhone(
+            covered
+              ? {
+                  areaId,
+                  language: ja ? "ja" : "en",
+                  subscription: subscription.toJSON(),
+                }
+              : undefined,
+          );
+          if (!disposed && !disabling.current)
+            setStatus(covered ? "paired" : "");
+        } catch {
+          if (!disposed && !disabling.current) setStatus("sync-failed");
+        }
+      });
+    };
+    if (navigator.onLine) sync();
+    else setStatus("sync-failed");
+    window.addEventListener("online", sync);
+    return () => {
+      disposed = true;
+      window.removeEventListener("online", sync);
+    };
+  }, [subscription, covered, ready, areaId, ja, syncAttempt]);
+
   async function enable() {
     if (!registration || busy) return;
     setBusy(true);
@@ -101,16 +163,23 @@ export function CollectionAlerts({
 
   async function disable() {
     if (!subscription || busy) return;
+    disabling.current = true;
     setBusy(true);
     setStatus("");
     try {
       await subscription.unsubscribe();
       setSubscription(null);
+      if (alertsApi) {
+        await pendingSync.current;
+        // Apple invalidates the subscription even if the registry is offline.
+        await syncPhone().catch(() => {});
+      }
       await phone.clearAppBadge?.().catch(() => {});
       setStatus("disabled");
     } catch {
       setStatus("failed");
     } finally {
+      disabling.current = false;
       setBusy(false);
     }
   }
@@ -140,7 +209,7 @@ export function CollectionAlerts({
         {!subscription && (
           <button
             className="primary-button"
-            disabled={!registration || !covered || busy}
+            disabled={!registration || !ready || !covered || busy}
             onClick={() => void enable()}
           >
             {t("Enable notifications", "通知を許可")}
@@ -148,26 +217,41 @@ export function CollectionAlerts({
         )}
         {subscription && (
           <>
-            <p>
-              {t(
-                "Pair this iPhone once. Copy the setup code, then save it as the value of the GitHub repository secret named GOMICAL_PHONE. Repeat if you change your collection area or app language.",
-                "このiPhoneを登録します。設定コードをコピーし、GitHubリポジトリのシークレット GOMICAL_PHONE の値として保存してください。収集エリアや表示言語を変更した場合は再登録してください。",
-              )}
-            </p>
+            {!alertsApi && (
+              <p>
+                {t(
+                  "Pair this iPhone once. Copy the setup code, then save it as the value of the GitHub repository secret named GOMICAL_PHONE. Repeat if you change your collection area or app language.",
+                  "このiPhoneを登録します。設定コードをコピーし、GitHubリポジトリのシークレット GOMICAL_PHONE の値として保存してください。収集エリアや表示言語を変更した場合は再登録してください。",
+                )}
+              </p>
+            )}
             <div className="collection-alerts-actions">
-              <button
-                className="primary-button"
-                disabled={!covered || busy}
-                onClick={() => void copySetup()}
-              >
-                {t("Copy setup code", "設定コードをコピー")}
-              </button>
-              <a href={setupUrl} target="_blank" rel="noreferrer">
-                {t("Open GitHub secret setup", "GitHubの設定を開く")}
-              </a>
-              <a href={testUrl} target="_blank" rel="noreferrer">
-                {t("Send a test from GitHub", "GitHubからテスト通知を送信")}
-              </a>
+              {!alertsApi && (
+                <>
+                  <button
+                    className="primary-button"
+                    disabled={!covered || busy}
+                    onClick={() => void copySetup()}
+                  >
+                    {t("Copy setup code", "設定コードをコピー")}
+                  </button>
+                  <a href={setupUrl} target="_blank" rel="noreferrer">
+                    {t("Open GitHub secret setup", "GitHubの設定を開く")}
+                  </a>
+                  <a href={testUrl} target="_blank" rel="noreferrer">
+                    {t("Send a test from GitHub", "GitHubからテスト通知を送信")}
+                  </a>
+                </>
+              )}
+              {alertsApi && status === "sync-failed" && (
+                <button
+                  className="primary-button"
+                  disabled={busy}
+                  onClick={() => setSyncAttempt((attempt) => attempt + 1)}
+                >
+                  {t("Retry pairing", "登録を再試行")}
+                </button>
+              )}
               <button
                 className="source-link"
                 disabled={busy}
@@ -179,6 +263,16 @@ export function CollectionAlerts({
           </>
         )}
         <p role="status">
+          {status === "paired" &&
+            t(
+              "Alerts are on for this iPhone.",
+              "このiPhoneの通知を有効にしました。",
+            )}
+          {status === "sync-failed" &&
+            t(
+              "Pairing could not sync. Open GomiCal online and try again.",
+              "登録を同期できませんでした。オンラインでGomiCalを開き、もう一度お試しください。",
+            )}
           {status === "copied" &&
             t("Setup code copied.", "設定コードをコピーしました。")}
           {status === "denied" &&

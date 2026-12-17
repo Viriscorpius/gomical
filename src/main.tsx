@@ -829,6 +829,7 @@ export function App() {
           areaId={chosenAddress.id}
           ja={ja}
           covered={Boolean(schedule.coverage)}
+          ready={ready && scheduleReadyId === chosenAddress.id}
         />
         <div className="bottom-note">
           <Leaf size={18} />

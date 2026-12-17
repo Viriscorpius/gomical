@@ -1,0 +1,16 @@
+{
+  "name": "gomical-alerts",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "vars": {
+    "APP_ORIGIN": "https://viriscorpius.github.io",
+  },
+  "d1_databases": [
+    {
+      "binding": "PHONES",
+      "database_name": "gomical-alerts",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+}

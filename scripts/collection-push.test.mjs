@@ -71,7 +71,7 @@ describe("iPhone collection alerts", () => {
         p256dh: Buffer.alloc(65).toString("base64url"),
       },
     };
-    expect(validatePhone({ ...phone, subscription })).toBe(subscription);
+    expect(validatePhone({ ...phone, subscription })).toEqual(subscription);
     expect(() =>
       validatePhone({
         ...phone,
@@ -80,7 +80,7 @@ describe("iPhone collection alerts", () => {
           endpoint: "https://web.push.apple.com.example.org/path",
         },
       }),
-    ).toThrow("Invalid iPhone setup code");
+    ).toThrow("Invalid iPhone subscription");
   });
 
   it("shows a notification and sets the Home Screen badge in the worker, with no page open", async () => {

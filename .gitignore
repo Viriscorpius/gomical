@@ -16,3 +16,5 @@ data/checks/
 __pycache__/
 *.tar.gz
 .openai/*.local.*
+.wrangler/
+.dev.vars*

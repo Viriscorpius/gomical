@@ -1,0 +1,5 @@
+CREATE TABLE phones (
+  id TEXT PRIMARY KEY,
+  endpoint TEXT NOT NULL UNIQUE,
+  phone TEXT NOT NULL
+);
