@@ -5,12 +5,59 @@ import {
   render,
   screen,
   cleanup,
+  fireEvent,
   within,
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./main";
+import { PickupBanner } from "./PickupBanner";
+import { bundledSchedule } from "./data";
+import { areaId, categories } from "./model";
 afterEach(cleanup);
+describe("collection banner", () => {
+  it("shows today's pickup and swipes to the first pickup after today", () => {
+    render(
+      <PickupBanner
+        schedule={bundledSchedule(areaId)}
+        today="2026-12-12"
+        selected={categories.map((category) => category.id)}
+        ja={false}
+      />,
+    );
+    const banner = screen.getByRole("region", { name: "Collection banner" });
+    const swipeArea = banner.querySelector(".pickup-banner")!;
+    expect(
+      within(banner).getByRole("heading", { name: "Plastic packaging" }),
+    ).toBeTruthy();
+    fireEvent.touchStart(swipeArea, {
+      touches: [{ clientX: 280, clientY: 80 }],
+    });
+    fireEvent.touchEnd(swipeArea, {
+      changedTouches: [{ clientX: 255, clientY: 180 }],
+    });
+    expect(
+      within(banner).getByRole("heading", { name: "Plastic packaging" }),
+    ).toBeTruthy();
+    fireEvent.touchStart(swipeArea, {
+      touches: [{ clientX: 280, clientY: 80 }],
+    });
+    fireEvent.touchEnd(swipeArea, {
+      changedTouches: [{ clientX: 100, clientY: 85 }],
+    });
+    expect(
+      within(banner).getByRole("heading", { name: "General garbage" }),
+    ).toBeTruthy();
+    expect(
+      within(banner).queryByRole("heading", { name: "Plastic packaging" }),
+    ).toBeNull();
+    fireEvent.click(within(banner).getByRole("button", { name: "Show Today" }));
+    expect(
+      within(banner).getByRole("heading", { name: "Plastic packaging" }),
+    ).toBeTruthy();
+  });
+});
+
 describe("citywide dashboard interactions", () => {
   it("opens without IndexedDB and switches from Morofuku to another area", async () => {
     const user = userEvent.setup();
@@ -90,9 +137,7 @@ describe("citywide dashboard interactions", () => {
     expect(
       screen.getByRole("button", { name: /YOUR COLLECTION AREA/ }).textContent,
     ).toContain("east side");
-    await user.click(
-      screen.getByRole("button", { name: "Calendar" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Calendar" }));
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText("SUN")).toBeTruthy();
   });

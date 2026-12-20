@@ -317,6 +317,41 @@ h1 {
   grid-template-columns: 1fr;
   gap: 20px;
 }
+.pickup-banner {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 15px;
+  touch-action: pan-y pinch-zoom;
+}
+.pickup-banner-track {
+  display: flex;
+  transition: transform 220ms ease-out;
+}
+.pickup-banner-track > .next-card {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.pickup-banner-controls {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  z-index: 2;
+}
+.pickup-banner-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 38px;
+  border-radius: 8px;
+  color: var(--green);
+}
+.pickup-banner-controls button[aria-disabled="true"] { opacity: 0.36; }
+.pickup-banner-controls button:focus-visible { outline-offset: -3px; }
+@media (prefers-reduced-motion: reduce) {
+  .pickup-banner-track { transition: none; }
+}
 .next-card {
   display: flex;
   justify-content: space-between;

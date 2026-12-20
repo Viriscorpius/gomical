@@ -40,6 +40,7 @@ import { AddressPicker } from "./AddressPicker";
 import { LargeGarbageGuide } from "./LargeGarbageGuide";
 import { PwaControls } from "./PwaControls";
 import { DailyPickupReminder } from "./DailyPickupReminder";
+import { PickupBanner } from "./PickupBanner";
 import { CollectionAlerts } from "./CollectionAlerts";
 import {
   bundledSchedule,
@@ -198,13 +199,6 @@ export function App() {
     new Intl.DateTimeFormat(locale, options).format(
       new Date(d + "T12:00:00+09:00"),
     );
-  const upcoming = schedule.records
-    .filter((r) => r.date >= today && selected.includes(r.category_id))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const next = upcoming[0],
-    nextCats = categories.filter((c) =>
-      upcoming.some((r) => r.date === next?.date && r.category_id === c.id),
-    );
   const covered = (d: string) =>
     schedule.coverage &&
     d >= schedule.coverage.start &&
@@ -321,61 +315,12 @@ export function App() {
               )}
           </div>
         )}
-        <section className="overview">
-          <div className="next-card">
-            <div className="next-copy">
-              <span className="pill">
-                <span />
-                {t("UP NEXT", "次回の収集")}
-              </span>
-              <h2>
-                {next
-                  ? nextCats.map((c) => (ja ? c.ja : c.en)).join(" + ")
-                  : t("A little checking first.", "正確な予定を確認中。")}
-              </h2>
-              <p>
-                {next
-                  ? dateLabel(next.date, {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                    })
-                  : t(
-                      "Your next pickup will appear once exact dates are verified.",
-                      "公式資料で日付を確認でき次第、次回の収集を表示します。",
-                    )}
-              </p>
-              <div className="next-foot">
-                <ShieldCheck size={15} />
-                {next
-                  ? t(
-                      "Calculated from reviewed official rules · put out by 7 am",
-                      "公式ルールから計算・朝7時までに出してください",
-                    )
-                  : t(
-                      "Only confirmed dates. Always.",
-                      "確認済みの日付だけを表示します。",
-                    )}
-              </div>
-            </div>
-            <div className="hero-art" aria-hidden="true">
-              <div className="art-orbit orbit-one" />
-              <div className="art-orbit orbit-two" />
-              <Leaf className="leaf-one" />
-              <Leaf className="leaf-two" />
-              <div className="bin-handle" />
-              <div className="bin-lid" />
-              <div className="bin">
-                <Recycle size={54} />
-                <div className="bin-lines" />
-              </div>
-              <div className="bin-wheel w1" />
-              <div className="bin-wheel w2" />
-              <span className="spark s1">✦</span>
-              <span className="spark s2">✧</span>
-            </div>
-          </div>
-        </section>
+        <PickupBanner
+          schedule={schedule}
+          today={today}
+          selected={selected}
+          ja={ja}
+        />
         <section className="categories-section">
           <div className="section-mini">
             <h2>{t("Know what goes out", "種類ごとの収集予定")}</h2>
