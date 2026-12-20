@@ -27,6 +27,9 @@ describe("collection banner", () => {
     );
     const banner = screen.getByRole("region", { name: "Collection banner" });
     const swipeArea = banner.querySelector(".pickup-banner")!;
+    const todayDot = within(banner).getByRole("button", { name: "Show Today" });
+    const nextDot = within(banner).getByRole("button", { name: "Show Up next" });
+    expect(todayDot.getAttribute("aria-pressed")).toBe("true");
     expect(
       within(banner).getByRole("heading", { name: "Plastic packaging" }),
     ).toBeTruthy();
@@ -51,7 +54,9 @@ describe("collection banner", () => {
     expect(
       within(banner).queryByRole("heading", { name: "Plastic packaging" }),
     ).toBeNull();
-    fireEvent.click(within(banner).getByRole("button", { name: "Show Today" }));
+    expect(nextDot.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(todayDot);
+    expect(todayDot.getAttribute("aria-pressed")).toBe("true");
     expect(
       within(banner).getByRole("heading", { name: "Plastic packaging" }),
     ).toBeTruthy();

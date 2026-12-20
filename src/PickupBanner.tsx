@@ -1,11 +1,5 @@
 import { useRef, useState, type TouchEvent } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Leaf,
-  Recycle,
-  ShieldCheck,
-} from "lucide-react";
+import { Clock3, Leaf, Recycle } from "lucide-react";
 import { categories, type CategoryId, type Schedule } from "./model";
 
 export function PickupBanner({
@@ -130,11 +124,8 @@ export function PickupBanner({
                 <p>{detail}</p>
                 {hasPickup && (
                   <div className="next-foot">
-                    <ShieldCheck size={15} />
-                    {t(
-                      "Calculated from reviewed official rules · put out by 7 am",
-                      "公式ルールから計算・朝7時までに出してください",
-                    )}
+                    <Clock3 size={15} aria-hidden="true" />
+                    {t("Put out by 7 am", "朝7時までに出してください")}
                   </div>
                 )}
               </div>
@@ -157,22 +148,26 @@ export function PickupBanner({
             </div>
           ))}
         </div>
-        <div className="pickup-banner-controls">
+        <div
+          className="pickup-banner-controls"
+          role="group"
+          aria-label={t("Choose banner slide", "収集案内を切り替え")}
+        >
           <button
             type="button"
             aria-label={t("Show Today", "今日を表示")}
-            aria-disabled={slide === 0}
+            aria-pressed={slide === 0}
             onClick={() => setSlide(0)}
           >
-            <ChevronLeft size={18} aria-hidden="true" />
+            <span aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label={t("Show Up next", "次回の収集を表示")}
-            aria-disabled={slide === 1}
+            aria-pressed={slide === 1}
             onClick={() => setSlide(1)}
           >
-            <ChevronRight size={18} aria-hidden="true" />
+            <span aria-hidden="true" />
           </button>
         </div>
         <span className="sr-only" aria-live="polite">

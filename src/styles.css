@@ -334,20 +334,30 @@ h1 {
 }
 .pickup-banner-controls {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   z-index: 2;
 }
 .pickup-banner-controls button {
   display: grid;
-  place-items: center;
-  width: 44px;
-  height: 38px;
+  place-items: end center;
+  width: 32px;
+  height: 44px;
+  padding: 0 0 6px;
   border-radius: 8px;
   color: var(--green);
 }
-.pickup-banner-controls button[aria-disabled="true"] { opacity: 0.36; }
+.pickup-banner-controls button span {
+  width: 8px;
+  height: 8px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.pickup-banner-controls button[aria-pressed="true"] span {
+  background: currentColor;
+}
 .pickup-banner-controls button:focus-visible { outline-offset: -3px; }
 @media (prefers-reduced-motion: reduce) {
   .pickup-banner-track { transition: none; }
