@@ -194,8 +194,8 @@ export function CollectionAlerts({
       <div className="collection-alerts-content">
         <p>
           {t(
-            "Around 6:05 am Japan time, get a notification and a red badge when collection is due. The badge clears when you open GomiCal.",
-            "収集日の朝6時5分ごろに通知と赤いバッジが届きます。GomiCalを開くとバッジが消えます。",
+            "Around 5 am Japan time, get a notification and a red badge when collection is due. The badge clears when you open GomiCal.",
+            "収集日の朝5時ごろに通知と赤いバッジが届きます。GomiCalを開くとバッジが消えます。",
           )}
         </p>
         {!covered && (

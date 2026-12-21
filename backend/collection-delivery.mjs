@@ -1,7 +1,10 @@
 import webPush from "web-push";
 import { publicKey } from "../src/push-key.json";
 import { japanToday } from "../src/model.ts";
-import { buildCollectionMessage } from "../scripts/collection-message.mjs";
+import {
+  buildCollectionMessage,
+  collectionStart,
+} from "../scripts/collection-message.mjs";
 import { validatePhone } from "../scripts/validate-push-phone.mjs";
 
 const scheduleUrl =
@@ -41,8 +44,7 @@ export async function deliverCollectionAlerts(
   if (env.DELIVERY_START_DAY && date < env.DELIVERY_START_DAY) return 0;
   const cutoff = Date.parse(date + "T07:00:00+09:00");
   const remaining = Math.floor((cutoff - now.getTime()) / 1000);
-  if (now.getTime() < Date.parse(date + "T06:05:00+09:00") || remaining <= 0)
-    return 0;
+  if (now.getTime() < collectionStart(date) || remaining <= 0) return 0;
   if (!env.VAPID_PRIVATE_KEY)
     throw new Error("Missing collection push signing key.");
 

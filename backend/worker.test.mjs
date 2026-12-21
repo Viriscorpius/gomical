@@ -83,15 +83,22 @@ it("retries a failed morning push and does not resend an accepted notification",
     expect(options.headers.get("content-encoding")).toBe("aes128gcm");
     return new Response(null, { status: ++attempts === 1 ? 503 : 201 });
   });
-  const morning = (minute) => new Date(`2026-12-12T06:${minute}:00+09:00`);
+  const morning = (minute) => new Date(`2026-12-12T05:${minute}:00+09:00`);
   await expect(
-    deliverCollectionAlerts(env, morning("05"), request),
+    deliverCollectionAlerts(
+      env,
+      new Date("2026-12-12T04:59:59+09:00"),
+      request,
+    ),
+  ).resolves.toBe(0);
+  await expect(
+    deliverCollectionAlerts(env, morning("00"), request),
   ).rejects.toThrow("Some alerts failed");
   await expect(
-    deliverCollectionAlerts(env, morning("10"), request),
+    deliverCollectionAlerts(env, morning("05"), request),
   ).resolves.toBe(1);
   await expect(
-    deliverCollectionAlerts(env, morning("15"), request),
+    deliverCollectionAlerts(env, morning("10"), request),
   ).resolves.toBe(0);
   await expect(
     deliverCollectionAlerts(

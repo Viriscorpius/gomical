@@ -10,7 +10,7 @@ const bundle = JSON.parse(
   readFileSync(new URL("../public/daito.json", import.meta.url), "utf8"),
 );
 const phone = { areaId: "osaka-daito-morofuku-3", language: "en" };
-const dateAt = (day, time = "06:05:00") => new Date(`${day}T${time}+09:00`);
+const dateAt = (day, time = "05:00:00") => new Date(`${day}T${time}+09:00`);
 
 describe("iPhone collection alerts", () => {
   it("schedules an alert from the paired area's calendar and language", () => {
@@ -22,7 +22,7 @@ describe("iPhone collection alerts", () => {
         language: "en",
         test: false,
       },
-      ttl: 3 * 3600 + 55 * 60,
+      ttl: 5 * 3600,
     });
     expect(
       buildCollectionMessage(bundle, { ...phone, language: "ja" }, now).payload
@@ -51,7 +51,7 @@ describe("iPhone collection alerts", () => {
       buildCollectionMessage(bundle, phone, dateAt("2026-12-12", "10:00:00")),
     ).toBeNull();
     expect(
-      buildCollectionMessage(bundle, phone, dateAt("2026-12-12", "06:04:59")),
+      buildCollectionMessage(bundle, phone, dateAt("2026-12-12", "04:59:59")),
     ).toBeNull();
     expect(
       buildCollectionMessage(
