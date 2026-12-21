@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { validatePhone } from "../scripts/validate-push-phone.mjs";
+import { deliverCollectionAlerts } from "./collection-delivery.mjs";
 
 const deviceLimit = 100;
 const tokenPattern = /^[a-f0-9]{64}$/;
@@ -128,6 +129,9 @@ async function pairing(request, env) {
 }
 
 export default {
+  async scheduled(_event, env) {
+    await deliverCollectionAlerts(env);
+  },
   async fetch(request, env) {
     switch (new URL(request.url).pathname) {
       case "/health":

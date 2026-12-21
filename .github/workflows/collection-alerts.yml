@@ -1,8 +1,6 @@
 name: Send iPhone collection alert
 
 on:
-  schedule:
-    - cron: "5 21 * * *" # 06:05 JST
   workflow_dispatch:
 
 permissions:
@@ -26,16 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Send collection alert
-        if: github.event_name == 'schedule'
-        env:
-          GOMICAL_ALERTS_API_URL: ${{ vars.GOMICAL_ALERTS_API_URL }}
-          GOMICAL_DELIVERY_TOKEN: ${{ secrets.GOMICAL_DELIVERY_TOKEN }}
-          GOMICAL_PHONE: ${{ secrets.GOMICAL_PHONE }}
-          GOMICAL_VAPID_PRIVATE_KEY: ${{ secrets.GOMICAL_VAPID_PRIVATE_KEY }}
-        run: node --experimental-strip-types scripts/send-collection-push.mjs
       - name: Send test alert
-        if: github.event_name == 'workflow_dispatch'
         env:
           GOMICAL_ALERTS_API_URL: ${{ vars.GOMICAL_ALERTS_API_URL }}
           GOMICAL_DELIVERY_TOKEN: ${{ secrets.GOMICAL_DELIVERY_TOKEN }}

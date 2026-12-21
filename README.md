@@ -10,13 +10,13 @@ The installed app shows a collection-day popup every time it opens or returns fr
 
 When the [pairing backend](backend/README.md) is active, open **iPhone collection alerts**, tap **Enable notifications**, and allow notifications. The app registers the device and keeps its area and language in sync automatically.
 
-If the backend URL is unset, use the original single-iPhone pairing:
+To exercise a manual test without the backend, use the original single-iPhone pairing:
 
 1. Open GomiCal from the iPhone Home Screen, expand **iPhone collection alerts**, tap **Enable notifications**, and choose **Allow**.
 2. Tap **Copy setup code** and **Open GitHub secret setup**. Sign in as the repository owner, create a repository secret named `GOMICAL_PHONE`, and paste the copied code as its value. If the secret already exists, edit it. The code contains the push subscription, collection area and language. Keep it in the repository secret.
 3. With GomiCal closed, open [Send iPhone collection alert](https://github.com/Viriscorpius/gomical/actions/workflows/collection-alerts.yml) on GitHub and choose **Run workflow** to send a test. Leave **Badges** enabled in the iPhone's notification settings for GomiCal.
 
-The scheduled workflow checks the current reviewed schedule at 06:05 Japan time. GitHub may delay the run; collection alerts expire at 10 am. The notification lists the day's collection types, and opening GomiCal clears the badge. If you change area or language, copy a new setup code and replace the secret. **Turn off alerts** unsubscribes the iPhone. You can also delete the secret to remove its setup code from GitHub.
+The Cloudflare backend checks the current reviewed schedule from 6:05 am Japan time. It retries failed sends before 7 am and records accepted notifications to avoid resending on the same day. The notification lists the day's collection types, and opening GomiCal clears the badge. **Turn off alerts** unsubscribes the iPhone.
 
 1. Sign in at [GitHub](https://github.com/new) and create a **public** repository named `gomical`. Leave the README, license, and `.gitignore` options unchecked so the repository is empty.
 2. In PowerShell, open this project folder. Replace `YOUR-USERNAME` below with your GitHub username, then run:

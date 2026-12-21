@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
+import { createECDH } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import webPush from "web-push";
 import worker from "./worker.mjs";
+import { deliverCollectionAlerts } from "./collection-delivery.mjs";
 
 const origin = "https://viriscorpius.github.io";
 const host = "https://worker.test";
@@ -29,6 +32,12 @@ beforeEach(() => {
       "utf8",
     ),
   );
+  db.exec(
+    readFileSync(
+      new URL("./migrations/0002_collection_deliveries.sql", import.meta.url),
+      "utf8",
+    ),
+  );
   env = {
     APP_ORIGIN: origin,
     DELIVERY_TOKEN: admin,
@@ -48,6 +57,51 @@ beforeEach(() => {
   };
 });
 afterEach(() => db.close());
+
+it("retries a failed morning push and does not resend an accepted notification", async () => {
+  const ecdh = createECDH("prime256v1");
+  const testPhone = {
+    ...phone,
+    subscription: {
+      ...phone.subscription,
+      keys: {
+        ...phone.subscription.keys,
+        p256dh: ecdh.generateKeys("base64url"),
+      },
+    },
+  };
+  expect((await call("/v1/phone", "PUT", deviceA, testPhone)).status).toBe(204);
+  env.VAPID_PRIVATE_KEY = webPush.generateVAPIDKeys().privateKey;
+  const schedule = JSON.parse(
+    readFileSync(new URL("../public/daito.json", import.meta.url), "utf8"),
+  );
+  let attempts = 0;
+  const request = vi.fn(async (url, options) => {
+    if (url.startsWith("https://raw.githubusercontent.com/"))
+      return Response.json(schedule);
+    expect(url).toBe(phone.subscription.endpoint);
+    expect(options.headers.get("content-encoding")).toBe("aes128gcm");
+    return new Response(null, { status: ++attempts === 1 ? 503 : 201 });
+  });
+  const morning = (minute) => new Date(`2026-12-12T06:${minute}:00+09:00`);
+  await expect(
+    deliverCollectionAlerts(env, morning("05"), request),
+  ).rejects.toThrow("Some alerts failed");
+  await expect(
+    deliverCollectionAlerts(env, morning("10"), request),
+  ).resolves.toBe(1);
+  await expect(
+    deliverCollectionAlerts(env, morning("15"), request),
+  ).resolves.toBe(0);
+  await expect(
+    deliverCollectionAlerts(
+      env,
+      new Date("2026-12-12T07:00:00+09:00"),
+      request,
+    ),
+  ).resolves.toBe(0);
+  expect(attempts).toBe(2);
+});
 
 function call(path, method, token, body, site = origin) {
   return worker.fetch(
