@@ -46,6 +46,7 @@ import {
   bundledSchedule,
   defaultAddress,
   getAddress,
+  sourceRowCount,
   type Address,
 } from "./data";
 import "./styles.css";
@@ -199,6 +200,13 @@ export function App() {
     new Intl.DateTimeFormat(locale, options).format(
       new Date(d + "T12:00:00+09:00"),
     );
+  const coverageDate = (d: string) =>
+    dateLabel(d, {
+      timeZone: "Asia/Tokyo",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
   const covered = (d: string) =>
     schedule.coverage &&
     d >= schedule.coverage.start &&
@@ -723,15 +731,17 @@ export function App() {
           <div className="coverage-strip">
             <span>
               {t(
-                "Daito City · 57 official collection areas",
-                "大東市・公式57収集区域",
+                `Daito City · ${sourceRowCount} official collection areas`,
+                `大東市・公式${sourceRowCount}収集区域`,
               )}
             </span>
             <span>
-              {t(
-                "Reviewed coverage: 1 Apr 2026 – 31 Mar 2027",
-                "確認対象期間：2026年4月1日～2027年3月31日",
-              )}
+              {schedule.coverage
+                ? t(
+                    `Reviewed coverage: ${coverageDate(schedule.coverage.start)} – ${coverageDate(schedule.coverage.end)}`,
+                    `確認対象期間：${coverageDate(schedule.coverage.start)}～${coverageDate(schedule.coverage.end)}`,
+                  )
+                : t("Coverage pending review", "対象期間は未確認")}
             </span>
           </div>
           <div className="table-footer">
