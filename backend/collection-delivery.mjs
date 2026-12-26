@@ -11,17 +11,23 @@ const scheduleUrl =
   "https://raw.githubusercontent.com/Viriscorpius/gomical/main/public/daito.json";
 const subject = "https://viriscorpius.github.io/gomical/";
 
-async function sendPush(subscription, payload, ttl, privateKey, request) {
-  const details = webPush.generateRequestDetails(
-    subscription,
-    JSON.stringify(payload),
-    {
-      vapidDetails: { subject, publicKey, privateKey },
-      TTL: ttl,
-      urgency: "high",
-      topic: "gomical-collection",
-    },
-  );
+export function preparePush(subscription, payload, ttl, privateKey) {
+  return webPush.generateRequestDetails(subscription, JSON.stringify(payload), {
+    vapidDetails: { subject, publicKey, privateKey },
+    TTL: ttl,
+    urgency: "high",
+    topic: "gomical-collection",
+  });
+}
+
+export async function sendPush(
+  subscription,
+  payload,
+  ttl,
+  privateKey,
+  request = fetch,
+) {
+  const details = preparePush(subscription, payload, ttl, privateKey);
   // Fetch sets Content-Length for the encrypted body in Workers.
   const headers = new Headers(details.headers);
   headers.delete("Content-Length");
@@ -29,10 +35,22 @@ async function sendPush(subscription, payload, ttl, privateKey, request) {
     method: "POST",
     headers,
     body: details.body,
-    redirect: "error",
+    // Workers on this compatibility date reject redirect: "error" before
+    // making the request. Never follow push-service redirects (credentials).
+    redirect: "manual",
     signal: AbortSignal.timeout(12_000),
   });
-  return response.status;
+  let reason;
+  if (!response.ok) {
+    try {
+      const body = await response.json();
+      if (/^[A-Za-z][A-Za-z0-9_ -]{0,79}$/.test(body.reason))
+        reason = body.reason;
+    } catch {
+      /* Some providers return no JSON error. */
+    }
+  }
+  return { status: response.status, reason };
 }
 
 export async function deliverCollectionAlerts(
@@ -106,14 +124,28 @@ export async function deliverCollectionAlerts(
 
     let status;
     try {
-      status = await sendPush(
+      const result = await sendPush(
         subscription,
         message.payload,
         Math.min(message.ttl, remaining),
         env.VAPID_PRIVATE_KEY,
         request,
       );
-    } catch {
+      status = result.status;
+      if (status < 200 || status > 299)
+        console.error(
+          "Collection push rejected",
+          status,
+          result.reason ?? "UnknownReason",
+        );
+    } catch (error) {
+      console.error(
+        "Collection push preparation/transport failed",
+        error.name,
+        String(error.message).includes("Invalid redirect value")
+          ? "UnsupportedRedirectMode"
+          : "RequestFailed",
+      );
       // A later tick can retry transport failures.
     }
     if (status >= 200 && status <= 299) {
@@ -148,6 +180,9 @@ export async function deliverCollectionAlerts(
     "Collection alerts accepted: " + accepted + ". Failed: " + failed + ".",
   );
   if (failed)
-    throw new Error("Some alerts failed; the next morning tick can retry.");
+    throw Object.assign(
+      new Error("Some alerts failed; the next morning tick can retry."),
+      { accepted },
+    );
   return accepted;
 }

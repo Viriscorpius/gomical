@@ -130,7 +130,27 @@ async function pairing(request, env) {
 
 export default {
   async scheduled(_event, env) {
-    await deliverCollectionAlerts(env);
+    const now = new Date();
+    let accepted = 0;
+    let outcome = "ok";
+    try {
+      accepted = await deliverCollectionAlerts(env, now);
+    } catch (error) {
+      accepted = error.accepted ?? 0;
+      outcome = "failed";
+      throw error;
+    } finally {
+      await env.PHONES.prepare(
+        "INSERT INTO collection_runs (started_at, outcome, accepted) VALUES (?, ?, ?)",
+      )
+        .bind(now.toISOString(), outcome, accepted)
+        .run();
+      await env.PHONES.prepare(
+        "DELETE FROM collection_runs WHERE started_at < ?",
+      )
+        .bind(new Date(now.getTime() - 14 * 86_400_000).toISOString())
+        .run();
+    }
   },
   async fetch(request, env) {
     switch (new URL(request.url).pathname) {

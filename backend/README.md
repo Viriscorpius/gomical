@@ -12,3 +12,18 @@ The Cloudflare Worker registers each installed iPhone in a private D1 database. 
 6. With one iPhone paired, run **Send iPhone collection alert** manually to send a test. Cloudflare checks for due pickups every five minutes from 5:00 through 6:55 am Japan time and records successful sends in D1.
 
 Keep the delivery token in secrets. The public Worker URL can be used in `VITE_ALERTS_API_URL` for a local frontend build. Use the PWA origin as `APP_ORIGIN` on the Worker. The manual test sender looks up the paired phone in the backend when the repository variable is set and uses the earlier single-phone secret otherwise.
+
+## Delivery verification
+
+Run `npm run test:worker-runtime` before deploying the sender. It uses Wrangler's actual Workers runtime, an isolated local D1 database, a synthetic subscription and a local HTTP server. It verifies encrypted requests, refusal to follow redirects, the 5 am start, retries, duplicate prevention and the 7 am cutoff. No real device receives a notification. The Pages workflow runs this check as well as the unit tests.
+
+The sender uses `redirect: "manual"`: the production compatibility date does not support `redirect: "error"` without an additional flag. A native-fetch regression test is necessary; a mocked fetch alone missed this failure.
+
+Apply all database migrations before deploying Worker changes. `collection_runs` retains 14 days of scheduled invocation outcomes and accepted counts; `collection_deliveries` records provider acceptance per device/day. Inspect runs with:
+
+```sql
+SELECT started_at, outcome, accepted FROM collection_runs
+ORDER BY started_at DESC LIMIT 30;
+```
+
+Failed requests log the provider's HTTP status and safe reason code, or a transport/preparation error class. Acceptance means the push service accepted the request; it does not prove that an offline phone displayed it. The temporary diagnostic/test endpoint used during the December 27 repair was removed after Apple returned 201 for both devices and the user confirmed the notification and badge.

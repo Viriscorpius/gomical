@@ -38,6 +38,12 @@ beforeEach(() => {
       "utf8",
     ),
   );
+  db.exec(
+    readFileSync(
+      new URL("./migrations/0003_collection_runs.sql", import.meta.url),
+      "utf8",
+    ),
+  );
   env = {
     APP_ORIGIN: origin,
     DELIVERY_TOKEN: admin,
@@ -81,6 +87,7 @@ it("retries a failed morning push and does not resend an accepted notification",
       return Response.json(schedule);
     expect(url).toBe(phone.subscription.endpoint);
     expect(options.headers.get("content-encoding")).toBe("aes128gcm");
+    expect(options.redirect).toBe("manual");
     return new Response(null, { status: ++attempts === 1 ? 503 : 201 });
   });
   const morning = (minute) => new Date(`2026-12-12T05:${minute}:00+09:00`);
@@ -108,6 +115,35 @@ it("retries a failed morning push and does not resend an accepted notification",
     ),
   ).resolves.toBe(0);
   expect(attempts).toBe(2);
+});
+
+it("records a scheduled failure so it cannot look like an uneventful morning", async () => {
+  const now = new Date("2026-12-12T05:00:00+09:00");
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  try {
+    await expect(worker.scheduled({}, env)).rejects.toThrow(
+      "Missing collection push signing key",
+    );
+    expect(
+      db.prepare("SELECT outcome, accepted FROM collection_runs").all(),
+    ).toEqual([{ outcome: "failed", accepted: 0 }]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("records a healthy scheduled run when no delivery window is active", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-12T07:00:00+09:00"));
+  try {
+    await worker.scheduled({}, env);
+    expect(
+      db.prepare("SELECT outcome, accepted FROM collection_runs").all(),
+    ).toEqual([{ outcome: "ok", accepted: 0 }]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 function call(path, method, token, body, site = origin) {

@@ -37,6 +37,8 @@ jobs:
         uses: actions/configure-pages@v5
       - run: npm ci
       - run: npm test
+      - name: Verify scheduled alerts in the Cloudflare runtime
+        run: npm run test:worker-runtime
       - name: Build installable app
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
